@@ -2,6 +2,8 @@
 
 One-command local AI coding lab for **Android (Termux)** and desktop. It runs a small local server (binds `127.0.0.1` by default) with a phone-friendly web chat UI, plus a setup path for a coding-agent CLI.
 
+**Live page:** <https://termux-ai-lab.100kelick.workers.dev> — landing page with install commands for every platform (the lab itself runs on your own device, not in the cloud).
+
 > Proven context (Galaxy S20, 4 Dec 2026): official coding-agent binaries are often glibc-linked and won't run natively in Termux; they run inside a **Debian proot-distro** container. This repo's installer handles that. The web UI itself is pure Python stdlib + static HTML and runs on Termux without proot.
 
 ## What you get
