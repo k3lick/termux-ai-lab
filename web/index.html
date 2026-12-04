@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <title>termux-ai-lab</title>
+  <style>
+    :root {
+      --bg: #0b0f14; --panel: #121923; --panel2: #182233; --line: #263247;
+      --text: #e8eef7; --muted: #9fb0c7; --accent: #7dd3a7; --warn: #f2c36b; --danger: #f08b8b;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: var(--sans); background: var(--bg); color: var(--text); min-height: 100vh; }
+    header { position: sticky; top: 0; z-index: 5; background: rgba(11,15,20,.95); border-bottom: 1px solid var(--line); padding: 12px 14px; }
+    .row { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+    h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: .2px; }
+    .sub { color: var(--muted); font-size: 12px; margin-top: 4px; }
+    .pill { font-size: 11px; padding: 4px 8px; border-radius: 999px; background: #182a22; color: #b9ecd3; border: 1px solid #2d5a45; white-space: nowrap; }
+    .pill.demo { background: #2a2416; color: #f5dca0; border-color: #6a5a2a; }
+    .pill.err { background: #2a1818; color: #f5bcbc; border-color: #6a2d2d; }
+    .layout { display: grid; grid-template-columns: 280px 1fr; min-height: calc(100vh - 70px); }
+    aside { border-right: 1px solid var(--line); background: #0e141c; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+    main { display: flex; flex-direction: column; min-width: 0; }
+    button, input, textarea { font: inherit; color: inherit; }
+    button { background: var(--panel2); border: 1px solid var(--line); padding: 10px 12px; border-radius: 10px; cursor: pointer; }
+    button:hover { border-color: #3a4e6b; }
+    button.primary { background: #1f4a3a; border-color: #2f6e57; }
+    button.small { padding: 7px 10px; font-size: 13px; }
+    .muted { color: var(--muted); }
+    .sessions { display: flex; flex-direction: column; gap: 8px; overflow: auto; }
+    .session { text-align: left; background: var(--panel); border: 1px solid var(--line); padding: 10px; border-radius: 10px; }
+    .session.active { border-color: #3f8a6d; background: #13221c; }
+    .session .title { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .session .meta { font-size: 11px; color: var(--muted); margin-top: 4px; }
+    .token-box { display: flex; gap: 8px; }
+    .token-box input { flex: 1; min-width: 0; background: var(--panel); border: 1px solid var(--line); padding: 9px 10px; border-radius: 10px; font-family: var(--mono); font-size: 12px; }
+    .messages { flex: 1; overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+    .msg { max-width: 900px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); white-space: pre-wrap; word-wrap: break-word; line-height: 1.45; font-size: 15px; }
+    .msg.user { align-self: flex-end; background: #1a2a3d; border-color: #2f4668; }
+    .msg.assistant { align-self: flex-start; background: var(--panel); }
+    .msg .role { font-size: 11px; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .4px; }
+    .composer { border-top: 1px solid var(--line); padding: 12px 14px; background: rgba(11,15,20,.96); }
+    .composer form { display: flex; gap: 10px; align-items: flex-end; max-width: 1100px; }
+    textarea { flex: 1; min-width: 0; resize: vertical; min-height: 52px; max-height: 220px; background: var(--panel); border: 1px solid var(--line); padding: 12px; border-radius: 12px; line-height: 1.4; }
+    .statusbar { font-size: 12px; color: var(--muted); padding: 0 14px 10px; min-height: 18px; }
+    .empty { margin: auto; text-align: center; color: var(--muted); padding: 40px 20px; max-width: 520px; }
+    .empty h2 { color: var(--text); margin: 0 0 8px; font-size: 20px; }
+    .empty p { margin: 6px 0; line-height: 1.5; }
+    .toolbar { display: none; padding: 8px 12px; border-bottom: 1px solid var(--line); gap: 8px; }
+    @media (max-width: 800px) {
+      .layout { grid-template-columns: 1fr; }
+      aside { display: none; border-right: 0; border-bottom: 1px solid var(--line); }
+      aside.open { display: flex; }
+      .toolbar { display: flex; }
+      .msg { max-width: 100%; font-size: 15px; }
+      .composer form { gap: 8px; }
+      button.primary { padding: 12px 14px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="row">
+      <div>
+        <h1>termux-ai-lab</h1>
+        <div class="sub">Local AI coding chat · binds to 127.0.0.1 by default</div>
+      </div>
+      <div id="modePill" class="pill">connecting…</div>
+    </div>
+  </header>
+  <div class="toolbar">
+    <button class="small" id="toggleSessions">Sessions</button>
+    <button class="small" id="newChatTop">New chat</button>
+  </div>
+  <div class="layout">
+    <aside id="sidebar">
+      <button class="primary" id="newChat">+ New chat</button>
+      <div class="token-box">
+        <input id="tokenInput" type="password" placeholder="pairing token (if set)" autocomplete="off" spellcheck="false">
+        <button class="small" id="saveToken">Save</button>
+      </div>
+      <div class="muted" style="font-size:12px;">Token is stored only in this browser's localStorage.</div>
+      <div class="muted" style="font-size:12px;margin-top:4px;">Sessions</div>
+      <div id="sessions" class="sessions"></div>
+    </aside>
+    <main>
+      <div id="messages" class="messages">
+        <div class="empty">
+          <h2>Local, phone-friendly AI chat</h2>
+          <p>Runs on this device. With no API key configured, the built-in <b>demo model</b> replies so you can verify the setup.</p>
+          <p>Add a real key in <code>.env</code> and restart for real answers.</p>
+        </div>
+      </div>
+      <div id="statusbar" class="statusbar"></div>
+      <div class="composer">
+        <form id="composer">
+          <textarea id="input" placeholder="Ask something… (Enter to send, Shift+Enter for newline)" rows="2"></textarea>
+          <button class="primary" id="sendBtn" type="submit">Send</button>
+        </form>
+      </div>
+    </main>
+  </div>
+  <script>
+    const state = { sessions: [], currentId: null, busy: false };
+    const $ = (id) => document.getElementById(id);
+    const tokenInput = $('tokenInput');
+    tokenInput.value = localStorage.getItem('pair_token') || '';
+
+    function token() { return localStorage.getItem('pair_token') || ''; }
+    function headers(json) {
+      const h = {};
+      if (json) h['Content-Type'] = 'application/json';
+      const t = token();
+      if (t) h['X-Pair-Token'] = t;
+      return h;
+    }
+    function setStatus(msg, err) {
+      const el = $('statusbar');
+      el.textContent = msg || '';
+      el.style.color = err ? '#f08b8b' : '';
+    }
+    function esc(s) { return String(s); }
+    function setMode(meta) {
+      const pill = $('modePill');
+      if (!meta) { pill.textContent = 'offline'; pill.className = 'pill err'; return; }
+      const mode = (meta.provider && meta.provider.mode) || 'unknown';
+      if (mode === 'demo') { pill.textContent = 'demo model — add a key for real answers'; pill.className = 'pill demo'; }
+      else { pill.textContent = mode + ' · ' + ((meta.provider && meta.provider.model) || ''); pill.className = 'pill'; }
+    }
+
+    async function api(path, opts={}) {
+      const res = await fetch(path, { ...opts, headers: { ...(opts.headers||{}), ...headers(opts.body!=null) } });
+      const text = await res.text();
+      let data;
+      try { data = text ? JSON.parse(text) : {}; } catch { data = { raw: text }; }
+      if (!res.ok) {
+        const msg = (data && (data.error || data.message)) || ('HTTP ' + res.status);
+        throw new Error(msg);
+      }
+      return data;
+    }
+
+    function renderSessions() {
+      const box = $('sessions');
+      box.textContent = '';
+      if (!state.sessions.length) {
+        const d = document.createElement('div'); d.className = 'muted'; d.style.fontSize='13px'; d.textContent = 'No sessions yet.'; box.appendChild(d); return;
+      }
+      state.sessions.forEach(s => {
+        const btn = document.createElement('button');
+        btn.className = 'session' + (s.id === state.currentId ? ' active' : '');
+        const t = document.createElement('div'); t.className = 'title'; t.textContent = s.title || 'New chat';
+        const m = document.createElement('div'); m.className = 'meta'; m.textContent = (s.message_count||0) + ' messages';
+        btn.appendChild(t); btn.appendChild(m);
+        btn.onclick = () => loadSession(s.id);
+        box.appendChild(btn);
+      });
+    }
+
+    function renderMessages(messages) {
+      const box = $('messages');
+      box.textContent = '';
+      if (!messages || !messages.length) {
+        box.innerHTML = '<div class="empty"><h2>New chat</h2><p>Send a message to start. The demo model works with no key.</p></div>';
+        return;
+      }
+      messages.forEach(m => {
+        const wrap = document.createElement('div');
+        wrap.className = 'msg ' + (m.role === 'user' ? 'user' : 'assistant');
+        const role = document.createElement('div'); role.className = 'role'; role.textContent = m.role;
+        const body = document.createElement('div'); body.textContent = m.content || '';
+        wrap.appendChild(role); wrap.appendChild(body);
+        box.appendChild(wrap);
+      });
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function refreshSessions() {
+      const data = await api('/sessions');
+      state.sessions = data.sessions || [];
+      renderSessions();
+    }
+
+    async function loadSession(id) {
+      setStatus('Loading session…');
+      const data = await api('/sessions/' + encodeURIComponent(id));
+      state.currentId = data.id;
+      renderMessages(data.messages || []);
+      renderSessions();
+      setStatus('');
+      $('sidebar').classList.remove('open');
+    }
+
+    async function newChat() {
+      setStatus('Creating session…');
+      const data = await api('/sessions', { method: 'POST', body: JSON.stringify({ title: 'New chat' }) });
+      state.currentId = data.session.id;
+      await refreshSessions();
+      await loadSession(state.currentId);
+      setStatus('');
+    }
+
+    async function sendMessage(text) {
+      if (state.busy) return;
+      state.busy = true;
+      $('sendBtn').disabled = true;
+      setStatus('Thinking…');
+      try {
+        // optimistic render
+        const box = $('messages');
+        const empty = box.querySelector('.empty'); if (empty) empty.remove();
+        const u = document.createElement('div'); u.className='msg user'; u.innerHTML='<div class="role">user</div>';
+        const ub = document.createElement('div'); ub.textContent = text; u.appendChild(ub); box.appendChild(u); box.scrollTop = box.scrollHeight;
+        const data = await api('/chat', { method: 'POST', body: JSON.stringify({ session_id: state.currentId, message: text }) });
+        state.currentId = data.session_id;
+        setMode(data);
+        const a = document.createElement('div'); a.className='msg assistant'; a.innerHTML='<div class="role">assistant</div>';
+        const ab = document.createElement('div'); ab.textContent = data.reply || ''; a.appendChild(ab); box.appendChild(a); box.scrollTop = box.scrollHeight;
+        await refreshSessions();
+        setStatus('');
+      } catch (e) {
+        setStatus('Error: ' + e.message, true);
+      } finally {
+        state.busy = false;
+        $('sendBtn').disabled = false;
+      }
+    }
+
+    $('composer').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const text = $('input').value.trim();
+      if (!text) return;
+      $('input').value = '';
+      if (!state.currentId) {
+        try { await newChat(); } catch (e) { setStatus('Error: ' + e.message, true); return; }
+      }
+      await sendMessage(text);
+    });
+    $('input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('composer').requestSubmit(); }
+    });
+    $('newChat').onclick = () => newChat().catch(e => setStatus('Error: '+e.message,true));
+    $('newChatTop').onclick = () => newChat().catch(e => setStatus('Error: '+e.message,true));
+    $('toggleSessions').onclick = () => $('sidebar').classList.toggle('open');
+    $('saveToken').onclick = () => { localStorage.setItem('pair_token', tokenInput.value.trim()); setStatus('Token saved for this browser.'); refreshSessions().then(loadCurrentOrNone).catch(e=>setStatus('Error: '+e.message,true)); };
+
+    async function loadCurrentOrNone() {
+      if (state.sessions.length) await loadSession(state.sessions[0].id);
+      else renderMessages([]);
+    }
+
+    async function boot() {
+      try {
+        const st = await api('/status');
+        setMode(st);
+        await refreshSessions();
+        await loadCurrentOrNone();
+      } catch (e) {
+        setMode(null);
+        setStatus('Cannot reach server: ' + e.message + '. If a pairing token is set, save it on the left.', true);
+      }
+    }
+    boot();
+  </script>
+</body>
+</html>
