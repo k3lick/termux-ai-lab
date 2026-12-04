@@ -37,7 +37,7 @@ Then open **http://127.0.0.1:3773** in your phone browser.
 
 The server prints a **fresh pairing token** to the log on each start (unless you pin one in `.env`). The web UI has a token field (stored only in your browser's localStorage).
 
-## Desktop Linux / macOS
+## Linux (bash)
 
 ```bash
 git clone https://github.com/k3lick/termux-ai-lab.git
@@ -46,6 +46,16 @@ bash install.sh
 ```
 
 Needs `python3`. Node.js is optional (used to install the `opencode` agent CLI; the web UI works without it).
+
+## macOS
+
+```bash
+git clone https://github.com/k3lick/termux-ai-lab.git
+cd termux-ai-lab
+bash install.sh
+```
+
+Needs `python3` (if missing: `xcode-select --install` or `brew install python`). Node.js is optional (used to install the `opencode` agent CLI; the web UI works without it).
 
 ## Windows (PowerShell)
 
